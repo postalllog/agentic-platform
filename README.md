@@ -16,7 +16,7 @@ Pré-requisitos:
 
 ```powershell
 git clone https://github.com/postalllog/agentic-platform.git
-cd agentic-platform\postallvoice
+cd agentic-platform
 
 cd app\agent
 uv sync            # cria .venv com as dependências travadas no uv.lock (inclui as de teste do ws_client)
@@ -47,7 +47,7 @@ Não mexa: `agentcore/cdk/bin/`, `agentcore/.cli/deployed-state.json` (estado do
 ## Estrutura
 
 ```
-postallvoice/
+agentic-platform/
 ├── agentcore/              # configuração e infra do AgentCore (usada por agentcore dev/deploy)
 │   ├── agentcore.json      # declara o runtime "agent" e a memória "agentMemory"
 │   ├── aws-targets.json    # conta/região do deploy
@@ -63,25 +63,27 @@ postallvoice/
 
 ## Rodar local
 
+Na raiz do repositório:
+
 ```powershell
-cd postallvoice
 agentcore dev                      # sobe em http://localhost:8080
 ```
 
 Em outro terminal (use fone de ouvido para o agente não ouvir a própria voz):
 
 ```powershell
-cd postallvoiceppgent
+cd app\agent
 .venv\Scripts\python scripts\ws_client.py --mic                 # conversa ao vivo; Ctrl+C sai
 .venv\Scripts\python scripts\ws_client.py --wav minha_fala.wav  # WAV PCM16 mono 16 kHz -> resposta.wav
 ```
 
 ## Deploy e chamada na AWS
 
+Na raiz do repositório:
+
 ```powershell
-cd postallvoice
 agentcore deploy
-cd appgent
+cd app\agent
 .venv\Scripts\python scripts\ws_client.py --mic --runtime-arn arn:aws:bedrock-agentcore:us-east-1:205930647146:runtime/postallvoice_default_agent-E9K8iQ3eDP
 ```
 
