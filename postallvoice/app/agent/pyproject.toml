@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling ~= 1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent"
+version = "0.1.0"
+description = "Agente de voz Postall (Nova Sonic) no AgentCore Runtime"
+requires-python = ">=3.12, <3.15"  # Nova Sonic (strands.bidi) requires Python 3.12+
+dependencies = [
+    "aws-opentelemetry-distro ~= 0.21.0",
+    "bedrock-agentcore[strands-agents] >= 1.26.1, < 2.0.0",
+    "strands-agents[bidi] >= 1.62.0, < 2.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]
+
+[dependency-groups]
+# Só para testar local (scripts/ws_client.py); não vai para o deploy.
+dev = ["sounddevice >= 0.5", "websockets >= 13"]
