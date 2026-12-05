@@ -5,6 +5,31 @@ Agente de voz da Postall (Amazon Nova Sonic) rodando no Amazon Bedrock AgentCore
 **Voice-to-voice apenas:** o único canal é o WebSocket `/ws`. Entra áudio do usuário, sai áudio do agente
 (as transcrições vêm junto só como legenda/log). Não há entrada de texto nem `agentcore invoke`.
 
+## Primeira vez (setup do zero)
+
+Pré-requisitos:
+
+- [uv](https://docs.astral.sh/uv/) (gerencia Python e dependências; baixa o Python 3.13 sozinho se precisar)
+- Node.js 20.12+ e o AgentCore CLI: `npm install -g @aws/agentcore`
+- Credenciais AWS (`aws configure` ou `aws sso login`) com acesso ao Bedrock (Nova Sonic) e ao AgentCore;
+  para deploy, também CloudFormation, IAM, S3 e ECR
+
+```powershell
+git clone https://github.com/postalllog/agentic-platform.git
+cd agentic-platform\postallvoice
+
+cd app\agent
+uv sync            # cria .venv com as dependências travadas no uv.lock (inclui as de teste do ws_client)
+cd ..\..
+
+cd agentcore\cdk
+npm ci             # só necessário para fazer deploy
+cd ..\..
+```
+
+As dependências Python ficam em `app/agent/pyproject.toml` (versões exatas em `uv.lock`); não há `requirements.txt`.
+Sem uv: `python -m venv .venv` com Python 3.12+ e `pip install . sounddevice websockets` dentro de `app/agent`.
+
 ## Onde mexer
 
 | Quero mudar...                          | Arquivo                       |
