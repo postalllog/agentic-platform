@@ -2,6 +2,9 @@
 
 Agente de voz da Postall (Amazon Nova Sonic) rodando no Amazon Bedrock AgentCore Runtime.
 
+**Voice-to-voice apenas:** o único canal é o WebSocket `/ws`. Entra áudio do usuário, sai áudio do agente
+(as transcrições vêm junto só como legenda/log). Não há entrada de texto nem `agentcore invoke`.
+
 ## Onde mexer
 
 | Quero mudar...                          | Arquivo                       |
@@ -9,7 +12,7 @@ Agente de voz da Postall (Amazon Nova Sonic) rodando no Amazon Bedrock AgentCore
 | Prompt, tools, voz, modelo              | `app/agent/agente.py`         |
 | Dependências Python                     | `app/agent/pyproject.toml` (depois `uv sync` em `app/agent`) |
 | Memória (o que é lembrado/recuperado)   | `app/agent/memory.py`         |
-| Endpoints HTTP / WebSocket (raro)       | `app/agent/main.py`           |
+| Protocolo do WebSocket (raro)           | `app/agent/main.py`           |
 | Recursos AWS do projeto (runtime, memória) | `agentcore/agentcore.json` |
 | Recursos AWS extras (DynamoDB, S3...)   | `agentcore/cdk/lib/cdk-stack.ts` |
 | Variáveis de ambiente locais            | `agentcore/.env.local` (fora do git) |
@@ -20,7 +23,7 @@ Não mexa: `agentcore/cdk/bin/`, `agentcore/.cli/deployed-state.json` (estado do
 
 ```
 postallvoice/
-├── agentcore/              # configuração e infra do AgentCore (usada por agentcore dev/deploy/invoke)
+├── agentcore/              # configuração e infra do AgentCore (usada por agentcore dev/deploy)
 │   ├── agentcore.json      # declara o runtime "agent" e a memória "agentMemory"
 │   ├── aws-targets.json    # conta/região do deploy
 │   ├── .env.local          # env vars só para rodar local
@@ -28,7 +31,7 @@ postallvoice/
 │   └── cdk/                # CDK que transforma o agentcore.json em CloudFormation
 └── app/agent/              # código do agente (é o que vai para a AWS)
     ├── agente.py           # ← o seu agente
-    ├── main.py             # servidor: POST /invocations e WS /ws
+    ├── main.py             # servidor: WebSocket /ws (voz)
     ├── memory.py           # AgentCore Memory (só ativa na AWS)
     └── scripts/ws_client.py  # cliente de teste da voz
 ```
@@ -40,17 +43,12 @@ cd postallvoice
 agentcore dev                      # sobe em http://localhost:8080
 ```
 
-Em outro terminal:
+Em outro terminal (use fone de ouvido para o agente não ouvir a própria voz):
 
 ```powershell
-cd postallvoice
-# texto (no Windows PowerShell 5.1 use agentcore.cmd --% e \" por causa das aspas)
-agentcore.cmd --% invoke --local --runtime agent --payload "{\"prompt\":\"Olá\",\"actorId\":\"user-123\"}"
-
-# voz (WebSocket): imprime as transcrições e salva a fala em resposta.wav
-cd app\agent
-.venv\Scripts\python scripts\ws_client.py "Olá, tudo bem?"
-.venv\Scripts\python scripts\ws_client.py --wav minha_fala.wav   # WAV PCM16 mono 16 kHz
+cd postallvoiceppgent
+.venv\Scripts\python scripts\ws_client.py --mic                 # conversa ao vivo; Ctrl+C sai
+.venv\Scripts\python scripts\ws_client.py --wav minha_fala.wav  # WAV PCM16 mono 16 kHz -> resposta.wav
 ```
 
 ## Deploy e chamada na AWS
@@ -58,10 +56,16 @@ cd app\agent
 ```powershell
 cd postallvoice
 agentcore deploy
-agentcore.cmd --% invoke --runtime agent --payload "{\"prompt\":\"Olá\"}"
-cd app\agent
-.venv\Scripts\python scripts\ws_client.py "Olá" --runtime-arn arn:aws:bedrock-agentcore:us-east-1:205930647146:runtime/postallvoice_default_agent-E9K8iQ3eDP
+cd appgent
+.venv\Scripts\python scripts\ws_client.py --mic --runtime-arn arn:aws:bedrock-agentcore:us-east-1:205930647146:runtime/postallvoice_default_agent-E9K8iQ3eDP
 ```
 
 Na AWS o WebSocket fica em `wss://bedrock-agentcore.us-east-1.amazonaws.com/runtimes/<ARN url-encoded>/ws` e exige SigV4
-(use `AgentCoreRuntimeClient(...).generate_presigned_url(arn)` do pacote `bedrock-agentcore`).
+(use `AgentCoreRuntimeClient(...).generate_presigned_url(arn)` do pacote `bedrock-agentcore`; a URL vale até 5 min).
+
+### Protocolo do WebSocket
+
+- Cliente → `{"type":"start","actorId":"..."}` (opcional, 1ª mensagem), depois `{"type":"audio","audio":"<base64 PCM16 mono 16 kHz>"}`
+  em blocos de ~32 ms, **contínuo** (mande silêncio quando ninguém fala).
+- Servidor → `bidi_audio_delta` (fala do agente, base64 PCM16 16 kHz), `bidi_barge_in` (usuário interrompeu: pare de tocar),
+  `bidi_response_start`/`bidi_response_stop`, `bidi_transcript_block` (transcrição).
